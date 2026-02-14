@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <!-- PWA manifest and theme -->
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#007bff">
+  <title>Καταγραφή Εξόδων</title>
+  <style>
+    body {
+      font-family: sans-serif;
+      margin: 20px;
+      background-color: #f5f5f5;
+      color: #333;
+    }
+    h1 {
+      text-align: center;
+      margin-bottom: 20px;
+    }
+    form {
+      background-color: #ffffff;
+      padding: 15px;
+      border-radius: 8px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+    label {
+      display: block;
+      margin-top: 10px;
+      font-weight: bold;
+    }
+    input[type="number"],
+    input[type="date"],
+    input[type="text"],
+    select {
+      width: 100%;
+      padding: 8px;
+      margin-top: 4px;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+      box-sizing: border-box;
+    }
+    button {
+      margin-top: 12px;
+      padding: 10px 15px;
+      background-color: #007bff;
+      color: #fff;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    button:hover {
+      background-color: #0056b3;
+    }
+    #addCardBtn {
+      margin-left: 5px;
+      background-color: #28a745;
+    }
+    #addCardBtn:hover {
+      background-color: #1e7e34;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 20px;
+      background-color: #fff;
+    }
+    th, td {
+      border: 1px solid #ddd;
+      padding: 8px;
+      text-align: center;
+    }
+    th {
+      background-color: #f2f2f2;
+      font-weight: bold;
+    }
+    #summary {
+      margin-top: 20px;
+      background-color: #ffffff;
+      padding: 10px;
+      border-radius: 8px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+    @media (min-width: 600px) {
+      form label {
+        display: inline-block;
+        width: 20%;
+        vertical-align: top;
+      }
+      form input,
+      form select {
+        width: 75%;
+        display: inline-block;
+      }
+      form button[type="submit"] {
+        margin-left: 20%;
+      }
+    }
+
+    /* Tabs styling */
+    .tabs {
+      display: flex;
+      justify-content: center;
+      margin-bottom: 20px;
+      border-bottom: 2px solid #ccc;
+    }
+    .tab-btn {
+      background-color: #e9ecef;
+      color: #333;
+      border: none;
+      padding: 10px 20px;
+      margin-right: 2px;
+      border-top-left-radius: 6px;
+      border-top-right-radius: 6px;
+      cursor: pointer;
+      font-weight: bold;
+      outline: none;
+    }
+    .tab-btn.active {
+      background-color: #007bff;
+      color: #fff;
+    }
+    .tab-content {
+      display: none;
+    }
+    .tab-content.active {
+      display: block;
+    }
+  </style>
+</head>
+<body>
+  <h1>Καταγραφή Εξόδων</h1>
+  <!-- Ενότητα Tabs για καλύτερη οργάνωση -->
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="add">Καταχώρηση</button>
+    <button class="tab-btn" data-tab="summary">Σύνολα</button>
+    <button class="tab-btn" data-tab="list">Κινήσεις</button>
+  </div>
+  <!-- Register service worker for offline capabilities (PWA) -->
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('service-worker.js').catch((err) => {
+          console.error('ServiceWorker registration failed:', err);
+        });
+      });
+    }
+  </script>
+  <div id="tab-add" class="tab-content active">
+    <form id="expenseForm">
+      <label for="amount">Ποσό (€):</label>
+      <input type="number" id="amount" required step="0.01" min="0" placeholder="π.χ. 12.50">
+
+      <label for="date">Ημερομηνία:</label>
+      <input type="date" id="date" required>
+
+      <label for="description">Περιγραφή:</label>
+      <input type="text" id="description" required placeholder="Τι πληρώσατε;">
+
+      <label>Τρόπος πληρωμής:</label>
+      <div>
+        <label><input type="radio" name="payment" value="cash" checked> Μετρητά</label>
+        <label style="margin-left: 10px;"><input type="radio" name="payment" value="card"> Κάρτα</label>
+      </div>
+
+      <div id="cardSelectContainer" style="display:none; margin-top:10px;">
+        <label for="cardSelect">Επιλέξτε Κάρτα:</label>
+        <select id="cardSelect"></select>
+        <button type="button" id="addCardBtn">Προσθήκη Κάρτας</button>
+      </div>
+
+      <button type="submit">Καταχώρηση</button>
+    </form>
+  </div>
+
+  <div id="tab-summary" class="tab-content">
+    <div id="summary"></div>
+  </div>
+
+  <div id="tab-list" class="tab-content">
+    <table id="expenseTable">
+      <thead>
+        <tr>
+          <th>Ημερομηνία</th>
+          <th>Περιγραφή</th>
+          <th>Ποσό (€)</th>
+          <th>Τρόπος</th>
+          <th>Κάρτα</th>
+        </tr>
+      </thead>
+      <tbody>
+      </tbody>
+    </table>
+  </div>
+
+  <div style="text-align:center; margin-top:15px;">
+    <button id="exportBtn">Εξαγωγή σε Excel (XLS)</button>
+  </div>
+
+  <!-- Δεν απαιτείται εξωτερική βιβλιοθήκη για εξαγωγή Excel -->
+
+  <script>
+    // Αποθήκευση και ανάκτηση δεδομένων από το localStorage
+    let expenses = JSON.parse(localStorage.getItem('expenses') || '[]');
+    let cards = JSON.parse(localStorage.getItem('cards') || '[]');
+
+    const expenseForm = document.getElementById('expenseForm');
+    const tableBody = document.getElementById('expenseTable').querySelector('tbody');
+    const summaryDiv = document.getElementById('summary');
+    const cardSelect = document.getElementById('cardSelect');
+    const cardSelectContainer = document.getElementById('cardSelectContainer');
+
+    function renderCards() {
+      cardSelect.innerHTML = '';
+      cards.forEach(card => {
+        const option = document.createElement('option');
+        option.value = card;
+        option.textContent = card;
+        cardSelect.appendChild(option);
+      });
+    }
+
+    function renderExpenses() {
+      tableBody.innerHTML = '';
+      let totalsByDay = {};
+      let totalsByMonth = {};
+      // ταξινόμηση των εξόδων με σειρά εισαγωγής (τελευταίο πρώτο)
+      const sortedExpenses = expenses.slice().sort((a, b) => b.date.localeCompare(a.date));
+      sortedExpenses.forEach(exp => {
+        const row = document.createElement('tr');
+        row.innerHTML = `
+          <td>${exp.date}</td>
+          <td>${exp.description}</td>
+          <td>${exp.amount.toFixed(2)}</td>
+          <td>${exp.payment === 'cash' ? 'Μετρητά' : 'Κάρτα'}</td>
+          <td>${exp.payment === 'card' ? exp.card : ''}</td>
+        `;
+        tableBody.appendChild(row);
+        // Συγκεντρωτικά ανά ημέρα και μήνα
+        const dayKey = exp.date;
+        const monthKey = exp.date.substring(0, 7); // YYYY-MM
+        totalsByDay[dayKey] = (totalsByDay[dayKey] || 0) + exp.amount;
+        totalsByMonth[monthKey] = (totalsByMonth[monthKey] || 0) + exp.amount;
+      });
+      // Δημιουργία απολογισμού
+      let summaryHTML = '<h3>Σύνολα</h3>';
+      if (Object.keys(totalsByDay).length) {
+        summaryHTML += '<div style="margin-top:10px;"><strong>Ανά Ημέρα:</strong></div>';
+        const formatDay = (iso) => {
+          const d = new Date(iso);
+          return d.toLocaleDateString('el-GR', { day: '2-digit', month: 'long', year: 'numeric' });
+        };
+        for (const d of Object.keys(totalsByDay).sort()) {
+          summaryHTML += `<div>${formatDay(d)}: €${totalsByDay[d].toFixed(2)}</div>`;
+        }
+      }
+      if (Object.keys(totalsByMonth).length) {
+        summaryHTML += '<div style="margin-top:10px;"><strong>Ανά Μήνα:</strong></div>';
+        const formatMonth = (key) => {
+          const dateObj = new Date(key + '-01');
+          return dateObj.toLocaleDateString('el-GR', { month: 'long', year: 'numeric' });
+        };
+        for (const m of Object.keys(totalsByMonth).sort()) {
+          summaryHTML += `<div>${formatMonth(m)}: €${totalsByMonth[m].toFixed(2)}</div>`;
+        }
+      }
+      summaryDiv.innerHTML = summaryHTML;
+    }
+
+    function saveData() {
+      localStorage.setItem('expenses', JSON.stringify(expenses));
+      localStorage.setItem('cards', JSON.stringify(cards));
+    }
+
+    // Εμφάνιση ή απόκρυψη του πεδίου κάρτας
+    expenseForm.addEventListener('change', function() {
+      const paymentType = expenseForm.payment.value;
+      if (paymentType === 'card') {
+        cardSelectContainer.style.display = 'block';
+      } else {
+        cardSelectContainer.style.display = 'none';
+      }
+    });
+
+    // Προσθήκη νέας κάρτας
+    document.getElementById('addCardBtn').addEventListener('click', function() {
+      const cardName = prompt('Εισάγετε όνομα/περιγραφή κάρτας:');
+      if (cardName) {
+        cards.push(cardName);
+        renderCards();
+        saveData();
+      }
+    });
+
+    // Καταχώρηση νέου εξόδου
+    expenseForm.addEventListener('submit', function(evt) {
+      evt.preventDefault();
+      const amount = parseFloat(document.getElementById('amount').value);
+      const date = document.getElementById('date').value;
+      const description = document.getElementById('description').value;
+      const payment = expenseForm.payment.value;
+      let card = '';
+      if (payment === 'card') {
+        card = cardSelect.value;
+      }
+      if (!date) {
+        alert('Παρακαλώ επιλέξτε ημερομηνία.');
+        return;
+      }
+      if (isNaN(amount) || amount <= 0) {
+        alert('Παρακαλώ εισάγετε έγκυρο ποσό.');
+        return;
+      }
+      expenses.push({ amount, date, description, payment, card });
+      saveData();
+      renderExpenses();
+      expenseForm.reset();
+      // επαναφορά απόκρυψης επιλογής κάρτας
+      cardSelectContainer.style.display = 'none';
+    });
+
+    // Εξαγωγή σε CSV (Excel)
+    // Εξαγωγή σε Excel (XLSX) με ξεχωριστές καρτέλες για κινήσεις και σύνολα ανά ημέρα/μήνα
+    document.getElementById('exportBtn').addEventListener('click', exportExcel);
+
+    function exportExcel() {
+      if (!expenses.length) {
+        alert('Δεν υπάρχουν έξοδα για εξαγωγή.');
+        return;
+      }
+      // Δημιουργία δεδομένων για κάθε καρτέλα
+      const rowsTransactions = [];
+      rowsTransactions.push(['Ημερομηνία', 'Περιγραφή', 'Ποσό', 'Τρόπος', 'Κάρτα']);
+      expenses.forEach(exp => {
+        rowsTransactions.push([
+          exp.date,
+          exp.description,
+          exp.amount,
+          exp.payment === 'cash' ? 'Μετρητά' : 'Κάρτα',
+          exp.payment === 'card' ? (exp.card || '') : ''
+        ]);
+      });
+      const totalsByDay = {};
+      expenses.forEach(exp => {
+        totalsByDay[exp.date] = (totalsByDay[exp.date] || 0) + exp.amount;
+      });
+      const rowsDay = [];
+      // Συνάρτηση μορφοποίησης ημερομηνίας σε αναγνώσιμη μορφή
+      function formatDay(key) {
+        const dateObj = new Date(key);
+        return dateObj.toLocaleDateString('el-GR', { day: '2-digit', month: 'long', year: 'numeric' });
+      }
+      rowsDay.push(['Ημερομηνία', 'Σύνολο']);
+      Object.keys(totalsByDay).sort().forEach(d => {
+        rowsDay.push([formatDay(d), totalsByDay[d]]);
+      });
+      const totalsByMonth = {};
+      expenses.forEach(exp => {
+        const monthKey = exp.date.substring(0, 7);
+        totalsByMonth[monthKey] = (totalsByMonth[monthKey] || 0) + exp.amount;
+      });
+      const rowsMonth = [];
+      // Συνάρτηση μορφοποίησης μήνα σε ολογράφως
+      function formatMonth(key) {
+        const dateObj = new Date(key + '-01');
+        return dateObj.toLocaleDateString('el-GR', { month: 'long', year: 'numeric' });
+      }
+      rowsMonth.push(['Μήνας', 'Σύνολο']);
+      Object.keys(totalsByMonth).sort().forEach(m => {
+        rowsMonth.push([formatMonth(m), totalsByMonth[m]]);
+      });
+      // Βοηθητική συνάρτηση για escape ειδικών χαρακτήρων XML
+      function escapeXml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&apos;');
+      }
+      // Δημιουργία ενός φύλλου εργασίας σε XML με στυλ
+      function sheetXml(name, rows) {
+        let sheet = '<Worksheet ss:Name="' + escapeXml(name) + '"><Table>';
+        rows.forEach((row, rowIndex) => {
+          sheet += '<Row>';
+          row.forEach((cell, colIndex) => {
+            const isNumber = typeof cell === 'number' && !isNaN(cell);
+            const type = isNumber ? 'Number' : 'String';
+            let style = '';
+            if (rowIndex === 0) {
+              style = ' ss:StyleID="header"';
+            } else if (isNumber) {
+              style = ' ss:StyleID="money"';
+            }
+            sheet += '<Cell' + style + '><Data ss:Type="' + type + '">' + escapeXml(cell) + '</Data></Cell>';
+          });
+          sheet += '</Row>';
+        });
+        sheet += '</Table></Worksheet>';
+        return sheet;
+      }
+      const stylesXml = '<Styles>' +
+        '<Style ss:ID="header"><Font ss:Bold="1"/><Interior ss:Color="#D9D9D9" ss:Pattern="Solid"/></Style>' +
+        '<Style ss:ID="money"><NumberFormat ss:Format="#\,##0.00 €"/></Style>' +
+        '</Styles>';
+      const workbookXml = '<?xml version="1.0"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">' +
+        stylesXml +
+        sheetXml('Κινήσεις', rowsTransactions) +
+        sheetXml('Σύνολα Ημέρας', rowsDay) +
+        sheetXml('Σύνολα Μήνα', rowsMonth) +
+        '</Workbook>';
+      // Κωδικοποίηση σε base64 για δημιουργία data URI
+      function toBase64(str) {
+        return window.btoa(unescape(encodeURIComponent(str)));
+      }
+      const uri = 'data:application/vnd.ms-excel;base64,' + toBase64(workbookXml);
+      const a = document.createElement('a');
+      a.href = uri;
+      a.download = 'expenses.xls';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    }
+
+    // Αρχικοποίηση προβολής
+    renderCards();
+    renderExpenses();
+
+    // Διαχείριση tabs: αλλαγή ενεργού καρτέλας
+    const tabButtons = document.querySelectorAll('.tab-btn');
+    const tabContents = document.querySelectorAll('.tab-content');
+    tabButtons.forEach(btn => {
+      btn.addEventListener('click', () => {
+        // Αφαίρεση ενεργής κλάσης από όλα τα κουμπιά
+        tabButtons.forEach(b => b.classList.remove('active'));
+        // Απόκρυψη όλων των περιεχομένων
+        tabContents.forEach(c => c.classList.remove('active'));
+        // Ορισμός ενεργού στο τρέχον κουμπί και εμφάνιση της αντίστοιχης καρτέλας
+        btn.classList.add('active');
+        const tabId = 'tab-' + btn.getAttribute('data-tab');
+        const content = document.getElementById(tabId);
+        if (content) content.classList.add('active');
+      });
+    });
+  </script>
+</body>
+</html>
